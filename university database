@@ -1,0 +1,30 @@
+import sqlite3
+
+# 1. Connect (This creates a file named 'university.db' in your folder)
+connection = sqlite3.connect('university.db')
+cursor = connection.cursor()
+
+# 2. Create a Table
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS students (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    major TEXT,
+    gpa REAL
+)
+''')
+
+# 3. Add some sample students
+students = [
+    (1, 'Arjun', 'Computer Science', 3.8),
+    (2, 'Sara', 'Physics', 3.9),
+    (3, 'Leo', 'Mathematics', 3.5),
+    (4, 'Meera', 'Computer Science', 3.2)
+]
+
+cursor.executemany('INSERT OR IGNORE INTO students VALUES (?,?,?,?)', students)
+
+# 4. Save and close
+connection.commit()
+connection.close()
+print("Database 'university.db' created successfully!")

@@ -1,0 +1,63 @@
+import streamlit as st
+import os
+import sqlite3
+import pandas as pd
+from google import genai
+from dotenv import load_dotenv
+
+# 1. Load Environment Variables
+load_dotenv()
+api_key = os.getenv("GEMINI_API_KEY")
+
+# 2. Initialize the Modern Gemini Client
+client = genai.Client(api_key=api_key)
+
+# 3. Define the Prompt (The AI's Instructions)
+PROMPT = """
+You are an expert in converting English questions to SQL queries.
+The database has a table named 'students' with these columns: ID, NAME, MAJOR, GPA.
+
+Example 1: "How many students are there?" -> SELECT COUNT(*) FROM students;
+Example 2: "Show me all Physics majors" -> SELECT * FROM students WHERE MAJOR='Physics';
+
+The SQL code should NOT have ``` in the beginning or end and no 'sql' word.
+"""
+
+# 4. Function to get AI response
+def get_gemini_response(question):
+    # Using the latest 2.0 Flash model (fast and accurate for SQL)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=f"{PROMPT}\nQuestion: {question}"
+    )
+    return response.text.strip()
+
+# 5. Function to run SQL on your local DB
+def read_sql_query(sql, db):
+    with sqlite3.connect(db) as conn:
+        df = pd.read_sql_query(sql, conn)
+    return df
+
+# 6. Streamlit UI
+st.set_page_config(page_title="AI SQL Assistant")
+st.header("🎓 Talk to your Student Database")
+
+user_question = st.text_input("Ask a question about the students:", key="input")
+submit = st.button("Run Query")
+
+if submit:
+    if user_question:
+        try:
+            # Step A: Get SQL from AI
+            sql_query = get_gemini_response(user_question)
+            st.subheader("Generated SQL:")
+            st.code(sql_query, language="sql")
+
+            # Step B: Run SQL on Database
+            data = read_sql_query(sql_query, "university.db")
+            
+            # Step C: Show Results
+            st.subheader("Results:")
+            st.dataframe(data)
+        except Exception as e:
+            st.error(f"An error occurred: {e}")
